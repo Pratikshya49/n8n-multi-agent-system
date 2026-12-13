@@ -52,6 +52,5 @@ n8n-multi-agent-system/
 4. Activate or run the workflow via the Chat Trigger.
 
 ## Screenshots
-
-<img width="2054" height="808" alt="Screenshot 2026-12-13 at 09 38 18" src="https://github.com/user-attachments/assets/1e6d49d0-5cf5-4ee5-a9e9-04139e20c834" />
+<img width="2318" height="596" alt="Screenshot 2026-12-13 at 09 50 29" src="https://github.com/user-attachments/assets/2005944a-a13a-4014-847b-ad85aa490484" />
 
