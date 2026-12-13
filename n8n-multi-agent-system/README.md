@@ -11,8 +11,8 @@ n8n-multi-agent-system/
 │   └── Multi-Agent_Building.json
 │
 ├── screenshots/
-│   ├── workflow-overview.png      # (add your workflow overview screenshot)
-│   └── workflow-execution.png     # (add your workflow execution screenshot)
+│   ├── workflow-overview.png      
+│   └── workflow-execution.png    
 │
 ├── README.md
 └── .gitignore
@@ -53,4 +53,5 @@ n8n-multi-agent-system/
 
 ## Screenshots
 
-Add `workflow-overview.png` and `workflow-execution.png` to the `screenshots/` directory to document your n8n canvas and execution runs.
+<img width="2054" height="808" alt="Screenshot 2026-12-13 at 09 38 18" src="https://github.com/user-attachments/assets/1e6d49d0-5cf5-4ee5-a9e9-04139e20c834" />
+
