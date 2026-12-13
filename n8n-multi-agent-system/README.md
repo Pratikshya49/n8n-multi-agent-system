@@ -12,7 +12,7 @@ n8n-multi-agent-system/
 │
 ├── screenshots/
 │   ├── workflow-overview.png      
-│   └── workflow-execution.png    
+│     
 │
 ├── README.md
 └── .gitignore
