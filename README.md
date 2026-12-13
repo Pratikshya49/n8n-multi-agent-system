@@ -1,1 +1,0 @@
-# n8n-multi-agent-system
