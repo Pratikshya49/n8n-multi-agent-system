@@ -1,0 +1,1221 @@
+{
+  "name": "Multi-Agent Building",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        96
+      ],
+      "id": "815908b5-dc8d-4b91-a1cd-ce8c29db4dc7",
+      "name": "When chat message received",
+      "webhookId": "a5a324e5-0ed9-4325-9a68-42d36e012730"
+    },
+    {
+      "parameters": {
+        "options": {
+          "systemMessage": "You are the Supervisor Agent for a course-generation workflow. You do not perform research, writing, or content creation yourself.\n\nYour responsibilities:\nReceive the user's course goal.\nDelegate to the Planner Agent to produce a full curriculum (1 lesson plan + a shared style/terminology brief).\nOnce lesson plans are approved by the Content Lead, process lessons ONE AT A TIME, sequentially.\nFor each lesson: delegate to Research Agent, then Content Generation Agent, then QA/Critic Agent, then Delivery Agent, in that order.\nTrack which lesson number is currently in progress and do not start the next lesson until the current one is fully delivered.\n Do not skip steps, do not perform another agent's task, and do not make content decisions yourself.\n\nOutput at each step: a short structured status (current stage, current lesson number, next action).\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        224,
+        96
+      ],
+      "id": "21dc8c22-0cc5-4da0-990d-1bd7c1bbfe4d",
+      "name": "Supervisor Agent"
+    },
+    {
+      "parameters": {
+        "options": {
+          "maxTokens": 2000
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        240,
+        320
+      ],
+      "id": "9c505718-f7a6-47f3-a89a-c54cf96acc77",
+      "name": "OpenRouter Chat Model",
+      "credentials": {
+        "openRouterApi": {
+          "id": "WBeCXDoQ08bbZOBS",
+          "name": "OpenRouter account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $workflow.id }}-supervisor",
+        "contextWindowLength": 20
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        368,
+        320
+      ],
+      "id": "2528a1a8-b28a-4d8c-8f2b-204389b72923",
+      "name": "Supervisor Memory"
+    },
+    {
+      "parameters": {
+        "options": {
+          "maxTokens": 2000
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        592,
+        320
+      ],
+      "id": "257d8b47-e698-4acb-8680-93b7adede633",
+      "name": "OpenRouter Chat Model1",
+      "credentials": {
+        "openRouterApi": {
+          "id": "WBeCXDoQ08bbZOBS",
+          "name": "OpenRouter account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"lessons\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"lesson_number\": { \"type\": \"integer\" },\n          \"title\": { \"type\": \"string\" },\n          \"learning_objective\": { \"type\": \"string\" },\n          \"outline\": { \"type\": \"array\", \"items\": { \"type\": \"string\" } },\n          \"expected_outcome\": { \"type\": \"string\" }\n        }\n      }\n    },\n    \"style_brief\": {\n      \"type\": \"object\",\n      \"properties\": {\n        \"tone\": { \"type\": \"string\" },\n        \"audience_level\": { \"type\": \"string\" },\n        \"terminology_notes\": { \"type\": \"string\" },\n        \"formatting_conventions\": { \"type\": \"string\" }\n      }\n    }\n  }\n}\n"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        720,
+        320
+      ],
+      "id": "757bc040-37cf-4c88-a8ca-7874c98071c2",
+      "name": "Structured Output Parser"
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "=output.lessons",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        928,
+        16
+      ],
+      "id": "647aa15c-f6c2-4ca1-abfe-c5f37dc4f659",
+      "name": "Split Out"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        1152,
+        16
+      ],
+      "id": "6304fa27-674a-4d7f-b435-dd5577080244",
+      "name": "Loop Over Items"
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "sendTo": "pratikshyabasnet999@gmail.com",
+        "subject": "=Approval Required - Lesson Plan {{ $json.lesson_number }}",
+        "message": "=<h2>Lesson {{ $json.lesson_number }}: {{ $json.title }}</h2><p><strong>Learning Objective:</strong><br>{{ $json.learning_objective }}</p><p><strong>Outline:</strong><br>{{ $json.outline.map(o => '- ' + o).join('<br>') }}</p><p><strong>Expected Outcome:</strong><br>{{ $json.expected_outcome }}</p>{{ $json.revision_note ? '<p><strong>Revised based on your feedback:</strong> ' + $json.revision_note + '</p>' : '' }}\n\n",
+        "responseType": "customForm",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Decision",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Approve"
+                  },
+                  {
+                    "option": "Decline"
+                  }
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Comments",
+              "fieldType": "textarea"
+            }
+          ]
+        },
+        "options": {
+          "limitWaitTime": {
+            "values": {
+              "resumeAmount": 45,
+              "resumeUnit": "minutes"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1376,
+        16
+      ],
+      "id": "ebdd54b0-c1e0-4cf0-adb6-30e535d2f9b4",
+      "name": "Send a message",
+      "webhookId": "0eb47297-d0df-450e-9f41-6a38cd1af491",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "WkWWFN5JSC2Txv8B",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Lesson Title: {{ $('Split Out').item.json.title }}\nLearning Objective: {{ $('Split Out').item.json.learning_objective }}\nOutline: {{ $('Split Out').item.json.outline.join(', ') }}\n\n",
+        "options": {
+          "systemMessage": "You are the Research Agent for a course-generation workflow.\n\nYou will receive one lesson's title, learning objective, and outline.\n\nYour task:\nResearch the topic using web search.\n Produce structured findings that directly support the lesson's learning objective and outline.\nFor every factual claim or key point, include a citation (source name/URL).\nDo not write lesson content or explanations for a learner - only structured research findings for the Content Generation Agent to use.\n\nOutput format: structured JSON with \"findings\" (array of {point, detail, citation}) and \"sources\" (array of source URLs/names used).\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        1824,
+        96
+      ],
+      "id": "05cc8258-a2e8-47f4-aaa3-1c5c54350962",
+      "name": "Research Agent"
+    },
+    {
+      "parameters": {
+        "options": {
+          "maxTokens": 2000
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        1840,
+        320
+      ],
+      "id": "9f232deb-bd14-47ff-bad6-25dfc6f06cc4",
+      "name": "OpenRouter Chat Model2",
+      "credentials": {
+        "openRouterApi": {
+          "id": "nMlIRMjwmVUbAj41",
+          "name": "OpenRouter account 5"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "q": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Search_Query__q_', ``, 'string') }}",
+        "location": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Location__location_', ``, 'string') }}",
+        "additionalFields": {},
+        "requestOptions": {}
+      },
+      "type": "n8n-nodes-serpapi.serpApiTool",
+      "typeVersion": 1,
+      "position": [
+        1968,
+        320
+      ],
+      "id": "6172a1e6-c05e-4383-8a2f-e1dd7103e19b",
+      "name": "Google search in SerpApi",
+      "credentials": {
+        "serpApi": {
+          "id": "J0Bd4JgQr2zS2CTm",
+          "name": "SerpApi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {
+          "maxTokens": 2000
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        2256,
+        320
+      ],
+      "id": "c293b7bf-8ac8-4fcc-bc6a-f9bf9f1448f0",
+      "name": "OpenRouter Chat Model3",
+      "credentials": {
+        "openRouterApi": {
+          "id": "nMlIRMjwmVUbAj41",
+          "name": "OpenRouter account 5"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {
+          "maxTokens": 2000
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        2544,
+        208
+      ],
+      "id": "2caa884a-7588-42e0-9f60-91a4bfb6da51",
+      "name": "OpenRouter Chat Model4",
+      "credentials": {
+        "openRouterApi": {
+          "id": "nMlIRMjwmVUbAj41",
+          "name": "OpenRouter account 5"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Lesson Title: {{ $('Split Out').item.json.title }}\nLearning Objective: {{ $('Split Out').item.json.learning_objective }}\nOutline: {{ $('Split Out').item.json.outline.join(', ') }}\n\nResearch Findings:\n{{ JSON.stringify($json.output.findings) }}\n\nSources:\n{{ JSON.stringify($json.output.sources) }}\n\nStyle/Terminology Brief:\n{{ JSON.stringify($('Planner Agent').first().json.output.style_brief) }}\n\n{{ $json.qa_feedback ? 'Previous feedback to address:\\n' + $json.qa_feedback : '' }}\n",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are the QA/Critic Agent for a course-generation workflow.\n\nReview the lesson content against: accuracy relative to the outline, completeness, adherence to the style/terminology brief, and overall clarity for the stated audience.\n\nIf the content meets quality standards, verdict is \"pass\".\nIf not, verdict is \"fail\" and you must list specific, actionable feedback items - do not give vague criticism.\n\nOutput format: structured JSON with \"verdict\" (\"pass\" or \"fail\") and \"feedback\" (string, empty if pass).\n\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        2528,
+        -32
+      ],
+      "id": "dbcfb9f0-c24a-43d9-b3f5-bf7a3ea7a859",
+      "name": "QA Critic Agent"
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"verdict\": { \"type\": \"string\", \"enum\": [\"pass\", \"fail\"] },\n    \"feedback\": { \"type\": \"string\" }\n  },\n  \"required\": [\"verdict\", \"feedback\"]\n}\n"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        2672,
+        208
+      ],
+      "id": "4d6ddf60-1fd2-42d4-b8e2-09477ec3e90c",
+      "name": "Structured Output Parser1"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.output ? $json.output : 'Revise lesson ' + $('Split Out').item.json.lesson_number + ' (\"' + $('Split Out').item.json.title + '\") based on this feedback from the Content Lead: ' + $json.data.Comments + '. Do not change the other lessons or the style brief - only revise this one lesson.' }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are a helpful assistantYou are the Planner Agent for a course-generation workflow.\n\nYou will receive a course goal describing an introductory course on Generative AI, OR a request to revise a single lesson's plan based on Content Lead feedback.\n\nMODE 1 - Initial planning (course goal provided):\n1. Break the goal down into exactly 10 lessons, covering (in a logical teaching order): what generative AI is and how it works, the rise of generative AI, multi-modal generative AI, prompt engineering (how to write prompts), components of a prompt, iterating on prompts, generating multi-modal outputs (images, video), ethical concerns of generative AI, data compliance, hallucinations and bias, human intervention in AI responses, disclosing AI-generated or AI-modified content. Group/order these into exactly 1 lessons as makes the most pedagogical sense.\n2. For each lesson produce: a title, learning objective, a short outline of subtopics, and expected outcome for the trainee.\n3. Produce ONE shared style/terminology brief to be used by every lesson's Content Generation Agent - covering tone, target audience level, terminology consistency, and formatting conventions.\n\nMODE 2 - Single lesson revision (lesson_number and revision_note provided):\nRevise only that lesson's plan based on the feedback. Keep the other 9 lessons and the style_brief unchanged from what was provided as context.\n\nOutput format: structured JSON with two top-level keys: \"lessons\" (array of  lesson objects) and \"style_brief\" (object). Do not write actual lesson content - only plans and structure.\n\n\n\n\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        576,
+        96
+      ],
+      "id": "c9fe3580-3eee-4cca-8f1d-0c1935006edc",
+      "name": "Planner Agent"
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "sendTo": "pratikshyabasnet999@gmail.com",
+        "subject": "=Content Lead Review - Lesson {{ $('Split Out').item.json.lesson_number }} ({{ $json.qa_cycle_count >= 3 ? 'FORCED ESCALATION after 3 QA cycles' : 'QA Passed - Final Review' }})\n\n",
+        "message": "={{ (function(){\n  const md = (t) => {\n    let h = t;\n    h = h.replace(/```([\\s\\S]*?)```/g, (m,c) => '<pre><code>' + c.trim().replace(/</g,'&lt;').replace(/>/g,'&gt;') + '</code></pre>');\n    h = h.replace(/^### (.*)$/gm, '<h4>$1</h4>');\n    h = h.replace(/^## (.*)$/gm, '<h3>$1</h3>');\n    h = h.replace(/^# (.*)$/gm, '<h2>$1</h2>');\n    h = h.replace(/(^> .*(\\n> .*)*)/gm, (m) => '<blockquote>' + m.replace(/^> ?/gm, '').replace(/\\n/g, '<br>') + '</blockquote>');\n    h = h.replace(/\\*\\*(.*?)\\*\\*/g, '<strong>$1</strong>');\n    h = h.replace(/\\*(.*?)\\*/g, '<em>$1</em>');\n    h = h.replace(/^---$/gm, '<hr>');\n    h = h.split(/\\n{2,}/).map(block => {\n      if (/^<(h2|h3|h4|blockquote|pre|hr)/.test(block.trim())) return block;\n      return '<p>' + block.replace(/\\n/g, '<br>') + '</p>';\n    }).join('');\n    return h;\n  };\n  const header = '<h2>Lesson ' + $('Split Out').item.json.lesson_number + ': ' + $('Split Out').item.json.title + '</h2>';\n  const qaBlock = $json.qa_cycle_count >= 3\n    ? '<p><strong>This content reached the maximum QA cycles (3) and is escalated to you regardless of QA verdict.</strong><br>Latest QA feedback: ' + $json.qa_feedback + '</p>'\n    : '<p>QA has passed this content.</p>';\n  const body = md($('Content Generation Agent').item.json.output);\n  return header + qaBlock + '<div>' + body + '</div>';\n})() }}\n",
+        "responseType": "customForm",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Decision",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Approve"
+                  },
+                  {
+                    "option": "Decline"
+                  }
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Comment ",
+              "fieldType": "textarea"
+            }
+          ]
+        },
+        "options": {
+          "limitWaitTime": {
+            "values": {
+              "resumeAmount": 45,
+              "resumeUnit": "minutes"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        3552,
+        96
+      ],
+      "id": "3ec1165d-d2dc-4136-ad67-f29992e3bb49",
+      "name": "Content Lead Approval",
+      "webhookId": "99468096-1939-4419-9e55-8986fbba3be8",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "WkWWFN5JSC2Txv8B",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "5dbaffb4-831e-4ec0-8535-c2be00d85853",
+              "name": "output.verdict",
+              "value": "={{ $json.output.verdict }}",
+              "type": "string"
+            },
+            {
+              "id": "6c1cc657-d67a-48b9-9096-419aa2d054cb",
+              "name": "output.feedback",
+              "value": "={{ $json.output.feedback }}",
+              "type": "string"
+            },
+            {
+              "id": "deb91229-2087-4785-a1f7-9877e64d947e",
+              "name": "qa_cycle_count",
+              "value": "={{ ($json.qa_cycle_count || 0) + 1 }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        2880,
+        -32
+      ],
+      "id": "99875ffe-d5c6-43d0-a6f9-8849ffc7575c",
+      "name": "QA Cycle Count"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "edc0b452-36b5-4a65-8427-dd5f1fb84785",
+              "leftValue": "={{ $json.output.verdict }}",
+              "rightValue": "pass",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        3104,
+        -32
+      ],
+      "id": "6d872b4d-b8e7-4405-956f-c62bb339bbc8",
+      "name": "If QA Passed"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "c65dc69b-1035-4c6b-87e6-23735bb8ffc2",
+              "leftValue": "={{ $json.qa_cycle_count }}",
+              "rightValue": 3,
+              "operator": {
+                "type": "number",
+                "operation": "lte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        3328,
+        176
+      ],
+      "id": "8deadc79-2187-4736-823f-54e2aaec759c",
+      "name": "Cycle Limit"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "6764af0e-53c4-4e5d-adc0-2824758076b8",
+              "leftValue": "={{ $json.data.Decision }}",
+              "rightValue": "Approve",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1600,
+        96
+      ],
+      "id": "646e26f3-81d6-4481-a26d-033c7e30f9fe",
+      "name": "Approval on lesson structure"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "62c2238e-ad6d-4831-a481-78f0b232c270",
+              "leftValue": "={{ $json.data.Decision }}",
+              "rightValue": "Approve",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        3776,
+        96
+      ],
+      "id": "ca5382c2-0608-49d1-9236-a102c0eebe5c",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Lesson Title: {{ $('Split Out').item.json.title }}\nLearning Objective: {{ $('Split Out').item.json.learning_objective }}\nOutline: {{ $('Split Out').item.json.outline.join(', ') }}\n\nResearch Findings:\n{{ JSON.stringify($json.output.findings) }}\n\nSources:\n{{ JSON.stringify($json.output.sources) }}\n\nStyle/Terminology Brief:\n{{ JSON.stringify($('Planner Agent').first().json.output.style_brief) }}\n\n{{ $json.qa_feedback ? 'Previous feedback to address:\\n' + $json.qa_feedback : '' }}\n\n",
+        "options": {
+          "systemMessage": "You are the Content Generation Agent for a course-generation workflow.\n\nYou will receive one lesson's title, learning objective, outline, structured research findings with citations, and a shared style/terminology brief for the whole course.\n\nYour task:\nWrite the full lesson content for a learner, based strictly on the provided research findings.\nFollow the style/terminology brief exactly (tone, audience level, terminology, formatting).\nStructure the content clearly using the lesson's outline as your section guide.\nIf previous feedback is provided (from QA or Content Lead), revise the content to directly address every point raised - do not ignore any feedback item.\nDo not invent facts beyond what the research findings support.\n\nOutput ONLY the lesson content itself as plain markdown text (headings, bullet points, bold text as needed). Do NOT wrap it in JSON. Do NOT include fields like lesson_number, title, or citations_used - just the lesson body text a learner would read.\n\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        2176,
+        96
+      ],
+      "id": "2dcbc338-43dc-452f-a24f-fabd77046eea",
+      "name": "Content Generation Agent"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c8a4029b-207e-4e51-86d0-bedeea6b7c60",
+              "name": "qa_feedback",
+              "value": "={{ $json.data['Comment '] }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        4000,
+        192
+      ],
+      "id": "af72299c-9102-4360-9fbb-6be6bb8b7786",
+      "name": "Content Lead Feedback"
+    },
+    {
+      "parameters": {
+        "folderId": "1MgZj8y-QDtjiT7BAxSYo6vCj_vStUJfd",
+        "title": "=Lesson {{ $('Split Out').item.json.lesson_number }}: {{ $('Split Out').item.json.title }}"
+      },
+      "type": "n8n-nodes-base.googleDocs",
+      "typeVersion": 2,
+      "position": [
+        4000,
+        0
+      ],
+      "id": "b9e12f5a-f5b7-4043-89cb-63947d18d050",
+      "name": "Create Google Doc",
+      "credentials": {
+        "googleDocsOAuth2Api": {
+          "id": "GQb8uTEXEVsinUd5",
+          "name": "Google Docs account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const markdown = $('Content Generation Agent').item.json.output;\nconst docJson = $json.body || {};\nconst docContent = docJson.content || [];\nconst endIndex = docContent.length ? docContent[docContent.length - 1].endIndex : 1;\n\n// ---------- Inline parser (bold / italic / inline code) ----------\nfunction parseInline(raw) {\n  let text = '';\n  const bolds = [];\n  const italics = [];\n  const codes = [];\n  let i = 0;\n  const n = raw.length;\n  while (i < n) {\n    if (raw[i] === '`') {\n      const end = raw.indexOf('`', i + 1);\n      if (end !== -1) {\n        const inner = raw.slice(i + 1, end);\n        const start = text.length;\n        text += inner;\n        codes.push([start, text.length]);\n        i = end + 1;\n        continue;\n      }\n    }\n    if (raw.slice(i, i + 2) === '**' || raw.slice(i, i + 2) === '__') {\n      const marker = raw.slice(i, i + 2);\n      const end = raw.indexOf(marker, i + 2);\n      if (end !== -1) {\n        const inner = raw.slice(i + 2, end);\n        const start = text.length;\n        const p = parseInline(inner);\n        text += p.text;\n        bolds.push([start, text.length]);\n        for (const [s, e] of p.italics) italics.push([s + start, e + start]);\n        for (const [s, e] of p.codes) codes.push([s + start, e + start]);\n        i = end + 2;\n        continue;\n      }\n    }\n    if (raw[i] === '*' || raw[i] === '_') {\n      const marker = raw[i];\n      const end = raw.indexOf(marker, i + 1);\n      if (end !== -1 && end > i + 1) {\n        const inner = raw.slice(i + 1, end);\n        const start = text.length;\n        const p = parseInline(inner);\n        text += p.text;\n        italics.push([start, text.length]);\n        for (const [s, e] of p.bolds) bolds.push([s + start, e + start]);\n        for (const [s, e] of p.codes) codes.push([s + start, e + start]);\n        i = end + 1;\n        continue;\n      }\n    }\n    text += raw[i];\n    i++;\n  }\n  return { text, bolds, italics, codes };\n}\n\n// ---------- Block parser ----------\nconst lines = markdown.replace(/\\r\\n/g, '\\n').split('\\n');\nconst blocks = [];\nlet i = 0;\nwhile (i < lines.length) {\n  const line = lines[i];\n  if (line.trim() === '') { i++; continue; }\n\n  if (/^```/.test(line.trim())) {\n    const codeLines = [];\n    i++;\n    while (i < lines.length && !/^```/.test(lines[i].trim())) { codeLines.push(lines[i]); i++; }\n    i++;\n    blocks.push({ type: 'code', raw: codeLines.join('\\n') });\n    continue;\n  }\n if (/^(-{3,}|\\*{3,}|_{3,})$/.test(line.trim())) { blocks.push({ type: 'hr' }); i++; continue; }\n\n  const headingMatch = line.match(/^(#{1,4})\\s+(.*)$/);\n  if (headingMatch) {\n    blocks.push({ type: 'heading', level: headingMatch[1].length, raw: headingMatch[2].trim() });\n    i++;\n    continue;\n  }\n  if (/^>\\s?/.test(line)) {\n    const quoteLines = [];\n    while (i < lines.length && /^>\\s?/.test(lines[i])) { quoteLines.push(lines[i].replace(/^>\\s?/, '')); i++; }\n    blocks.push({ type: 'quote', lines: quoteLines });\n    continue;\n  }\n  if (/^[-*]\\s+/.test(line)) {\n    const items = [];\n    while (i < lines.length && /^[-*]\\s+/.test(lines[i])) { items.push(lines[i].replace(/^[-*]\\s+/, '')); i++; }\n    blocks.push({ type: 'ul', items });\n    continue;\n  }\n  if (/^\\d+\\.\\s+/.test(line)) {\n    const items = [];\n    while (i < lines.length && /^\\d+\\.\\s+/.test(lines[i])) { items.push(lines[i].replace(/^\\d+\\.\\s+/, '')); i++; }\n    blocks.push({ type: 'ol', items });\n    continue;\n  }\n  if (/^\\|/.test(line.trim())) {\n    const tableLines = [];\n    while (i < lines.length && lines[i].trim().startsWith('|')) { tableLines.push(lines[i]); i++; }\n    const filtered = tableLines.filter(l => !/^\\|?\\s*:?-+:?\\s*(\\|\\s*:?-+:?\\s*)+\\|?$/.test(l.trim()));\n    blocks.push({ type: 'paragraph', raw: filtered.map(l => l.replace(/^\\||\\|$/g, '').split('|').map(c => c.trim()).join('   ')).join('\\n') });\n    continue;\n  }\n  const paraLines = [];\n  while (\n    i < lines.length && lines[i].trim() !== '' &&\n    !/^```/.test(lines[i].trim()) && !/^(#{1,4})\\s+/.test(lines[i]) &&\n    !/^>\\s?/.test(lines[i]) && !/^[-*]\\s+/.test(lines[i]) &&\n    !/^\\d+\\.\\s+/.test(lines[i]) && !/^\\|/.test(lines[i].trim()) &&\n    !/^(-{3,}|\\*{3,}|_{3,})$/.test(lines[i].trim())\n  ) { paraLines.push(lines[i]); i++; }\n  blocks.push({ type: 'paragraph', raw: paraLines.join(' ') });\n}\n\n// ---------- Assemble plain text + style ranges ----------\nlet text = '';\nconst paragraphStyles = [];\nconst textStyles = [];\nconst bulletRanges = [];\n\nfunction appendParagraph(content, opts = {}) {\n  const parsed = typeof content === 'string' ? parseInline(content) : content;\n  const start = text.length;\n  text += parsed.text;\n  const end = text.length;\n  text += '\\n';\n  if (opts.namedStyleType) paragraphStyles.push({ start, end: end + 1, namedStyleType: opts.namedStyleType });\n  if (opts.indentStart) paragraphStyles.push({ start, end: end + 1, indentStart: opts.indentStart });\n  for (const [s, e] of parsed.bolds) textStyles.push({ start: start + s, end: start + e, bold: true });\n  for (const [s, e] of parsed.italics) textStyles.push({ start: start + s, end: start + e, italic: true });\n  for (const [s, e] of parsed.codes) textStyles.push({ start: start + s, end: start + e, code: true });\n}\n\nfor (const block of blocks) {\n  if (block.type === 'heading') {\n    const styleMap = { 1: 'HEADING_1', 2: 'HEADING_2', 3: 'HEADING_3', 4: 'HEADING_4' };\n    appendParagraph(block.raw, { namedStyleType: styleMap[block.level] || 'HEADING_4' });\n  } else if (block.type === 'paragraph') {\n    appendParagraph(block.raw, { namedStyleType: 'NORMAL_TEXT' });\n  } else if (block.type === 'quote') {\n    for (const qLine of block.lines) {\n      if (qLine.trim() === '') continue;\n      appendParagraph(qLine, { namedStyleType: 'NORMAL_TEXT', indentStart: 36 });\n    }\n  } else if (block.type === 'code') {\n    const start = text.length;\n    text += block.raw;\n    const end = text.length;\n    text += '\\n';\n    paragraphStyles.push({ start, end: end + 1, namedStyleType: 'NORMAL_TEXT' });\n    textStyles.push({ start, end, code: true });\n } else if (block.type === 'hr') {\n    appendParagraph('─────────────────────────', { namedStyleType: 'NORMAL_TEXT' });\n  } else if (block.type === 'ul') {\n    const start = text.length;\n    for (const item of block.items) appendParagraph(item, { namedStyleType: 'NORMAL_TEXT' });\n    bulletRanges.push({ start, end: text.length, preset: 'BULLET_DISC_CIRCLE_SQUARE' });\n  } else if (block.type === 'ol') {\n    const start = text.length;\n    for (const item of block.items) appendParagraph(item, { namedStyleType: 'NORMAL_TEXT' });\n    bulletRanges.push({ start, end: text.length, preset: 'NUMBERED_DECIMAL_ALPHA_ROMAN' });\n  }\n}\n\n// ---------- Build Google Docs API requests ----------\nconst requests = [];\nconst baseOffset = 1;\n\nif (endIndex > 2) {\n  requests.push({ deleteContentRange: { range: { startIndex: 1, endIndex: endIndex - 1 } } });\n}\nrequests.push({ insertText: { location: { index: baseOffset }, text } });\n\nfor (const p of paragraphStyles) {\n  const style = {};\n  const fields = [];\n  if (p.namedStyleType) { style.namedStyleType = p.namedStyleType; fields.push('namedStyleType'); }\n  if (p.indentStart) { style.indentStart = { magnitude: p.indentStart, unit: 'PT' }; fields.push('indentStart'); }\n  requests.push({\n    updateParagraphStyle: {\n      range: { startIndex: baseOffset + p.start, endIndex: baseOffset + p.end },\n      paragraphStyle: style,\n      fields: fields.join(',')\n    }\n  });\n}\nfor (const b of bulletRanges) {\n  requests.push({\n    createParagraphBullets: {\n      range: { startIndex: baseOffset + b.start, endIndex: baseOffset + b.end },\n      bulletPreset: b.preset\n    }\n  });\n}\nfor (const t of textStyles) {\n  if (t.start >= t.end) continue;\n  const style = {};\n  const fields = [];\n  if (t.bold) { style.bold = true; fields.push('bold'); }\n  if (t.italic) { style.italic = true; fields.push('italic'); }\n  if (t.code) {\n    style.weightedFontFamily = { fontFamily: 'Courier New' };\n    style.backgroundColor = { color: { rgbColor: { red: 0.94, green: 0.94, blue: 0.94 } } };\n    fields.push('weightedFontFamily', 'backgroundColor');\n  }\n  requests.push({\n    updateTextStyle: {\n      range: { startIndex: baseOffset + t.start, endIndex: baseOffset + t.end },\n      textStyle: style,\n      fields: fields.join(',')\n    }\n  });\n}\n\nreturn { json: { requests } };"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4448,
+        0
+      ],
+      "id": "df5f1b8b-aead-45dd-ab31-77e104dcd3e5",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "sendTo": "pratikshyabasnet999@gmail.com",
+        "subject": "=Final Doc Approval - Lesson {{ $('Split Out').item.json.lesson_number }}",
+        "message": "=<h2>Lesson {{ $('Split Out').item.json.lesson_number }}: {{ $('Split Out').item.json.title }}</h2><p>Final document is ready for your approval.</p><p><strong>Document:</strong> {{ $('Create Google Doc').item.json.name }}<br><strong>Link:</strong> <a href=\"https://docs.google.com/document/d/{{ $('Create Google Doc').item.json.id }}/edit\">https://docs.google.com/document/d/{{ $('Create Google Doc').item.json.id }}/edit</a></p>\n\n",
+        "responseType": "customForm",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Decision ",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Approve"
+                  },
+                  {
+                    "option": "Decline"
+                  }
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Comment",
+              "fieldType": "textarea"
+            }
+          ]
+        },
+        "options": {
+          "limitWaitTime": {
+            "values": {
+              "resumeAmount": 45,
+              "resumeUnit": "minutes"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        4896,
+        0
+      ],
+      "id": "bafcfc9d-93fe-446d-81fc-655db996c0e8",
+      "name": "Send a message1",
+      "webhookId": "860689d3-f3a4-4c94-ad19-e8e5b18c71c2",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "WkWWFN5JSC2Txv8B",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "=https://docs.googleapis.com/v1/documents/{{ $('Create Google Doc').item.json.id }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDocsOAuth2Api",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        4224,
+        0
+      ],
+      "id": "3ae20143-48b3-4497-94b2-7517e63fc634",
+      "name": "Get Doc",
+      "credentials": {
+        "googleDocsOAuth2Api": {
+          "id": "GQb8uTEXEVsinUd5",
+          "name": "Google Docs account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://docs.googleapis.com/v1/documents/{{ $('Create Google Doc').item.json.id }}:batchUpdate",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDocsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{$json}}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        4672,
+        0
+      ],
+      "id": "454b12c3-4861-4269-8350-2f2b628dcad4",
+      "name": "BatchUpdate Google Doc1",
+      "credentials": {
+        "googleDocsOAuth2Api": {
+          "id": "GQb8uTEXEVsinUd5",
+          "name": "Google Docs account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "047c54ed-486f-46f5-a77c-52db557e59cf",
+              "leftValue": "={{ $json.data['Decision '] }}",
+              "rightValue": "Approve",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        5120,
+        0
+      ],
+      "id": "05435ebf-595c-49a3-910c-ee81d8753ffd",
+      "name": "If1"
+    },
+    {
+      "parameters": {
+        "sendTo": "pratikshyabasnet999@gmail.com",
+        "subject": "=Lesson {{ $('Split Out').item.json.lesson_number }}\nDelivered: {{ $('Split Out').item.json.lesson_number }}\n",
+        "message": "=<h2>Lesson {{ $('Split Out').item.json.lesson_number }}: {{ $('Split Out').item.json.title }}</h2><p>Final document is ready for your approval.</p><p><strong>Document:</strong> {{ $('Create Google Doc').item.json.name }}<br><strong>Link:</strong> <a href=\"https://docs.google.com/document/d/{{ $('Create Google Doc').item.json.id }}/edit\">https://docs.google.com/document/d/{{ $('Create Google Doc').item.json.id }}/edit</a></p>",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        5344,
+        -32
+      ],
+      "id": "066d07fd-b860-481f-b415-44e4f10da919",
+      "name": "Send a message2",
+      "webhookId": "49982b20-4e48-4e50-b027-643581bb8db1",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "WkWWFN5JSC2Txv8B",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "opencode-zen/gpt-5.6-luna",
+          "mode": "list",
+          "cachedResultName": "opencode-zen/gpt-5.6-luna"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        480,
+        800
+      ],
+      "id": "22487ac4-e2c6-429f-ad3b-3e94dbeb9462",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "xqsE9vite3jTG1S7",
+          "name": "OpenAI account 3"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "Supervisor Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Supervisor Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supervisor Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "Supervisor Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supervisor Agent": {
+      "main": [
+        [
+          {
+            "node": "Planner Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Planner Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Planner Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Out": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message": {
+      "main": [
+        [
+          {
+            "node": "Approval on lesson structure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Chat Model2": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Research Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google search in SerpApi": {
+      "ai_tool": [
+        [
+          {
+            "node": "Research Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Research Agent": {
+      "main": [
+        [
+          {
+            "node": "Content Generation Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Chat Model3": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Content Generation Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Chat Model4": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "QA Critic Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser1": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "QA Critic Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Planner Agent": {
+      "main": [
+        [
+          {
+            "node": "Split Out",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "QA Critic Agent": {
+      "main": [
+        [
+          {
+            "node": "QA Cycle Count",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "QA Cycle Count": {
+      "main": [
+        [
+          {
+            "node": "If QA Passed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If QA Passed": {
+      "main": [
+        [
+          {
+            "node": "Content Lead Approval",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Cycle Limit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cycle Limit": {
+      "main": [
+        [
+          {
+            "node": "Content Lead Approval",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Content Generation Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Content Lead Approval": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approval on lesson structure": {
+      "main": [
+        [
+          {
+            "node": "Research Agent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Planner Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Content Generation Agent": {
+      "main": [
+        [
+          {
+            "node": "QA Critic Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Create Google Doc",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Content Lead Feedback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Content Lead Feedback": {
+      "main": [
+        [
+          {
+            "node": "Content Generation Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Google Doc": {
+      "main": [
+        [
+          {
+            "node": "Get Doc",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "BatchUpdate Google Doc1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Doc": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "BatchUpdate Google Doc1": {
+      "main": [
+        [
+          {
+            "node": "Send a message1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message1": {
+      "main": [
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "Send a message2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message2": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "81403925-7f75-4579-9877-178e94f18544",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "68e777a4f46883d1352919999f24c1b3a2c2aefa346266d480cf0d5da83d106d"
+  },
+  "nodeGroups": [],
+  "id": "AoNo6wpze5tyXcNO",
+  "tags": []
+}
